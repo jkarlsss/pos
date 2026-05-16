@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -11,7 +9,6 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
-
 
 /**
  * =========================
@@ -23,6 +20,31 @@ enum UserStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+}
+
+enum LocationType {
+  SELLING
+  STOCK_ONLY
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum PlanCode {
+  STARTER
+  GROWTH
+  SCALE
+}
+
+enum MembershipRole {
+  OWNER
+  MANAGER
+  CASHIER
+  STOCK_CLERK
 }
 
 enum ProductStatus {
@@ -47,7 +69,6 @@ enum PaymentMethod {
 
 enum PaymentStatus {
   PAID
-  PARTIAL
   REFUNDED
   FAILED
 }
@@ -57,13 +78,18 @@ enum DiscountType {
   PERCENTAGE
 }
 
+enum RegisterSessionStatus {
+  OPEN
+  RECONCILED
+}
+
 enum InventoryMovementType {
-  STOCK_IN
   SALE
   RETURN
+  RECEIVING
   ADJUSTMENT
-  DAMAGE
-  TRANSFER
+  TRANSFER_DISPATCH
+  TRANSFER_RECEIPT
   VOID
 }
 
@@ -71,6 +97,19 @@ enum PurchaseOrderStatus {
   DRAFT
   ORDERED
   PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum ReceivingStatus {
+  DRAFT
+  POSTED
+  VOIDED
+}
+
+enum StockTransferStatus {
+  DRAFT
+  DISPATCHED
   RECEIVED
   CANCELLED
 }
@@ -83,7 +122,6 @@ enum ReturnStatus {
 }
 
 enum CustomerType {
-  WALK_IN
   REGULAR
   VIP
 }
@@ -98,30 +136,128 @@ enum ActivityAction {
   SALE
   VOID
   RETURN
-  STOCK_IN
+  RECEIVING
+  TRANSFER
   ADJUSTMENT
+  RECONCILIATION
 }
 
 /**
  * =========================
- * USER, ROLE, PERMISSION
+ * SAAS TENANCY
+ * =========================
+ */
+
+model Organization {
+  id   String @id @default(cuid())
+  name String
+  slug String @unique
+
+  subscription Subscription?
+
+  locations            Location[]
+  memberships          Membership[]
+  categories           Category[]
+  brands               Brand[]
+  suppliers            Supplier[]
+  products             Product[]
+  inventoryItems       InventoryItem[]
+  customers            Customer[]
+  registers            Register[]
+  registerSessions     RegisterSession[]
+  sales                Sale[]
+  payments             Payment[]
+  inventoryMovements   InventoryMovement[]
+  inventoryAdjustments InventoryAdjustment[]
+  purchaseOrders       PurchaseOrder[]
+  receivings           Receiving[]
+  stockTransfers       StockTransfer[]
+  returns              Return[]
+  activityLogs         ActivityLog[]
+  settings             Setting[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+model Subscription {
+  id                  String             @id @default(cuid())
+  organizationId      String             @unique
+  plan                PlanCode           @default(STARTER)
+  status              SubscriptionStatus @default(TRIALING)
+  currentPeriodEndsAt DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([plan])
+  @@index([status])
+}
+
+model Location {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  code           String
+  type           LocationType @default(SELLING)
+  address        String?
+  isActive       Boolean      @default(true)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  membershipLocations MembershipLocation[]
+  inventoryItems      InventoryItem[]
+  registers           Register[]
+  registerSessions    RegisterSession[]
+  sales               Sale[]
+  inventoryMovements  InventoryMovement[]
+  purchaseOrders      PurchaseOrder[]
+  receivings          Receiving[]
+  outgoingTransfers   StockTransfer[]      @relation("StockTransferSourceLocation")
+  incomingTransfers   StockTransfer[]      @relation("StockTransferDestinationLocation")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  returns   Return[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([type])
+  @@index([isActive])
+}
+
+/**
+ * =========================
+ * STAFF, MEMBERSHIP, ACCESS
  * =========================
  */
 
 model User {
-  id           String     @id @default(cuid())
-  name         String
-  email        String     @unique
-  passwordHash String?
-  image        String?
-  status       UserStatus @default(ACTIVE)
+  id          String     @id @default(cuid())
+  clerkUserId String     @unique
+  name        String
+  email       String     @unique
+  image       String?
+  status      UserStatus @default(ACTIVE)
 
-  sales              Sale[]
-  inventoryMovements InventoryMovement[]
-  purchaseOrders     PurchaseOrder[]
-  activityLogs       ActivityLog[]
+  memberships Membership[]
 
-  userRoles UserRole[]
+  sales                  Sale[]                @relation("CashierSales")
+  openedRegisterSessions RegisterSession[]     @relation("OpenedRegisterSessions")
+  closedRegisterSessions RegisterSession[]     @relation("ClosedRegisterSessions")
+  inventoryMovements     InventoryMovement[]
+  inventoryAdjustments   InventoryAdjustment[]
+  purchaseOrders         PurchaseOrder[]
+  receivings             Receiving[]
+  stockTransfersCreated  StockTransfer[]
+  transferDispatches     TransferDispatch[]
+  transferReceipts       TransferReceipt[]
+  returnsProcessed       Return[]
+  activityLogs           ActivityLog[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -130,140 +266,145 @@ model User {
   @@index([status])
 }
 
-model Role {
-  id          String  @id @default(cuid())
-  name        String  @unique
-  description String?
+model Membership {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MembershipRole
+  isActive       Boolean        @default(true)
 
-  userRoles       UserRole[]
-  rolePermissions RolePermission[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Permission {
-  id          String  @id @default(cuid())
-  name        String  @unique
-  description String?
-
-  rolePermissions RolePermission[]
+  locationAccess MembershipLocation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
 
-model UserRole {
-  id     String @id @default(cuid())
-  userId String
-  roleId String
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@unique([userId, roleId])
+  @@unique([organizationId, userId])
+  @@index([organizationId])
   @@index([userId])
-  @@index([roleId])
+  @@index([role])
+  @@index([isActive])
 }
 
-model RolePermission {
+model MembershipLocation {
   id           String @id @default(cuid())
-  roleId       String
-  permissionId String
+  membershipId String
+  locationId   String
 
-  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  location   Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
-  @@unique([roleId, permissionId])
-  @@index([roleId])
-  @@index([permissionId])
+  @@unique([membershipId, locationId])
+  @@index([membershipId])
+  @@index([locationId])
 }
 
 /**
  * =========================
- * PRODUCT MANAGEMENT
+ * PRODUCT CATALOG
  * =========================
  */
 
 model Category {
-  id          String  @id @default(cuid())
-  name        String  @unique
-  description String?
-  isActive    Boolean @default(true)
+  id             String  @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  isActive       Boolean @default(true)
 
-  products Product[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products     Product[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([isActive])
 }
 
 model Brand {
-  id          String  @id @default(cuid())
-  name        String  @unique
-  description String?
-  isActive    Boolean @default(true)
+  id             String  @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  isActive       Boolean @default(true)
 
-  products Product[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products     Product[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([isActive])
 }
 
 model Supplier {
-  id          String  @id @default(cuid())
-  name        String
-  email       String?
-  phone       String?
-  address     String?
-  contactName String?
-  isActive    Boolean @default(true)
+  id             String  @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  address        String?
+  contactName    String?
+  isActive       Boolean @default(true)
 
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   products       Product[]
   purchaseOrders PurchaseOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([organizationId])
   @@index([name])
+  @@index([isActive])
 }
 
 model Product {
-  id           String        @id @default(cuid())
-  name         String
-  sku          String        @unique
-  barcode      String?       @unique
-  description  String?
-  imageUrl     String?
+  id             String  @id @default(cuid())
+  organizationId String
+  name           String
+  sku            String
+  barcode        String?
+  description    String?
+  imageUrl       String?
 
-  costPrice    Decimal       @db.Decimal(12, 2)
-  sellingPrice Decimal       @db.Decimal(12, 2)
+  costPrice    Decimal @db.Decimal(12, 2)
+  sellingPrice Decimal @db.Decimal(12, 2)
 
-  stock        Int           @default(0)
-  reorderLevel Int           @default(5)
+  status ProductStatus @default(ACTIVE)
 
-  status       ProductStatus @default(ACTIVE)
+  categoryId String?
+  brandId    String?
+  supplierId String?
 
-  categoryId   String?
-  brandId      String?
-  supplierId   String?
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  brand        Brand?       @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  supplier     Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  brand    Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  inventoryItems     InventoryItem[]
+  saleItems          SaleItem[]
+  inventoryMovements InventoryMovement[]
+  purchaseOrderItems PurchaseOrderItem[]
+  receivingItems     ReceivingItem[]
+  stockTransferItems StockTransferItem[]
+  returnItems        ReturnItem[]
 
-  saleItems              SaleItem[]
-  inventoryMovements     InventoryMovement[]
-  purchaseOrderItems     PurchaseOrderItem[]
-  returnItems            ReturnItem[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
   archivedAt DateTime?
 
+  @@unique([organizationId, sku])
+  @@unique([organizationId, barcode])
+  @@index([organizationId])
   @@index([name])
   @@index([sku])
   @@index([barcode])
@@ -272,27 +413,59 @@ model Product {
   @@index([status])
 }
 
+model InventoryItem {
+  id             String @id @default(cuid())
+  organizationId String
+  locationId     String
+  productId      String
+
+  quantity     Int @default(0)
+  reorderLevel Int @default(5)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  movements   InventoryMovement[]
+  adjustments InventoryAdjustment[]
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  saleItems      SaleItem[]
+  returnItems    ReturnItem[]
+  receivingItems ReceivingItem[]
+
+  @@unique([locationId, productId])
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([productId])
+  @@index([quantity])
+}
+
 /**
  * =========================
- * CUSTOMER MANAGEMENT
+ * CUSTOMERS
  * =========================
  */
 
 model Customer {
-  id            String       @id @default(cuid())
-  name          String
-  email         String?
-  phone         String?
-  address       String?
-  customerType  CustomerType @default(REGULAR)
-  loyaltyPoints Int          @default(0)
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  address        String?
+  customerType   CustomerType @default(REGULAR)
+  loyaltyPoints  Int          @default(0)
 
-  sales   Sale[]
-  returns Return[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sales        Sale[]
+  returns      Return[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([organizationId])
   @@index([name])
   @@index([email])
   @@index([phone])
@@ -300,36 +473,105 @@ model Customer {
 
 /**
  * =========================
- * SALES AND POS
+ * REGISTER OPERATIONS
+ * =========================
+ */
+
+model Register {
+  id             String  @id @default(cuid())
+  organizationId String
+  locationId     String
+  name           String
+  code           String
+  isActive       Boolean @default(true)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  sessions RegisterSession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([locationId, code])
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([isActive])
+}
+
+model RegisterSession {
+  id             String  @id @default(cuid())
+  organizationId String
+  locationId     String
+  registerId     String
+  openedById     String
+  closedById     String?
+
+  openingCash    Decimal  @default(0) @db.Decimal(12, 2)
+  expectedCash   Decimal  @default(0) @db.Decimal(12, 2)
+  countedCash    Decimal? @db.Decimal(12, 2)
+  cashDifference Decimal? @db.Decimal(12, 2)
+
+  status       RegisterSessionStatus @default(OPEN)
+  openedAt     DateTime              @default(now())
+  reconciledAt DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  register     Register     @relation(fields: [registerId], references: [id], onDelete: Cascade)
+  openedBy     User         @relation("OpenedRegisterSessions", fields: [openedById], references: [id])
+  closedBy     User?        @relation("ClosedRegisterSessions", fields: [closedById], references: [id])
+
+  sales Sale[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([registerId])
+  @@index([openedById])
+  @@index([status])
+  @@index([openedAt])
+}
+
+/**
+ * =========================
+ * SALES, PAYMENTS, RETURNS
  * =========================
  */
 
 model Sale {
-  id            String     @id @default(cuid())
-  receiptNumber String     @unique
+  id                String @id @default(cuid())
+  organizationId    String
+  locationId        String
+  registerSessionId String
+  receiptNumber     String
 
-  subtotal           Decimal @db.Decimal(12, 2)
-  itemDiscountTotal  Decimal @default(0) @db.Decimal(12, 2)
+  subtotal           Decimal       @db.Decimal(12, 2)
+  itemDiscountTotal  Decimal       @default(0) @db.Decimal(12, 2)
   orderDiscountType  DiscountType?
-  orderDiscountValue Decimal? @db.Decimal(12, 2)
-  orderDiscountTotal Decimal @default(0) @db.Decimal(12, 2)
-  taxTotal           Decimal @default(0) @db.Decimal(12, 2)
-  grandTotal         Decimal @db.Decimal(12, 2)
+  orderDiscountValue Decimal?      @db.Decimal(12, 2)
+  orderDiscountTotal Decimal       @default(0) @db.Decimal(12, 2)
+  taxTotal           Decimal       @default(0) @db.Decimal(12, 2)
+  grandTotal         Decimal       @db.Decimal(12, 2)
 
   totalCost   Decimal @default(0) @db.Decimal(12, 2)
   grossProfit Decimal @default(0) @db.Decimal(12, 2)
 
   amountPaid   Decimal @default(0) @db.Decimal(12, 2)
   changeAmount Decimal @default(0) @db.Decimal(12, 2)
-  balanceDue   Decimal @default(0) @db.Decimal(12, 2)
 
   status SaleStatus @default(COMPLETED)
 
   cashierId  String
   customerId String?
 
-  cashier  User      @relation(fields: [cashierId], references: [id])
-  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location        Location        @relation(fields: [locationId], references: [id])
+  registerSession RegisterSession @relation(fields: [registerSessionId], references: [id])
+  cashier         User            @relation("CashierSales", fields: [cashierId], references: [id])
+  customer        Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   saleItems SaleItem[]
   payments  Payment[]
@@ -337,10 +579,14 @@ model Sale {
 
   notes String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   voidedAt  DateTime?
 
+  @@unique([organizationId, receiptNumber])
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([registerSessionId])
   @@index([receiptNumber])
   @@index([cashierId])
   @@index([customerId])
@@ -349,9 +595,10 @@ model Sale {
 }
 
 model SaleItem {
-  id        String @id @default(cuid())
-  saleId    String
-  productId String
+  id              String @id @default(cuid())
+  saleId          String
+  productId       String
+  inventoryItemId String
 
   /**
    * Store raw product values at the time of sale.
@@ -370,8 +617,8 @@ model SaleItem {
   grossAmount Decimal @db.Decimal(12, 2)
 
   discountType   DiscountType?
-  discountValue  Decimal? @db.Decimal(12, 2)
-  discountAmount Decimal  @default(0) @db.Decimal(12, 2)
+  discountValue  Decimal?      @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @db.Decimal(12, 2)
 
   taxRate   Decimal? @db.Decimal(5, 2)
   taxAmount Decimal  @default(0) @db.Decimal(12, 2)
@@ -382,24 +629,21 @@ model SaleItem {
   stockBeforeSale Int
   stockAfterSale  Int
 
-  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
+  sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
 
   createdAt DateTime @default(now())
 
   @@index([saleId])
   @@index([productId])
+  @@index([inventoryItemId])
 }
 
-/**
- * =========================
- * PAYMENTS
- * =========================
- */
-
 model Payment {
-  id      String @id @default(cuid())
-  saleId  String
+  id             String @id @default(cuid())
+  organizationId String
+  saleId         String
 
   method       PaymentMethod
   amount       Decimal       @db.Decimal(12, 2)
@@ -407,14 +651,73 @@ model Payment {
   changeAmount Decimal       @default(0) @db.Decimal(12, 2)
   status       PaymentStatus @default(PAID)
 
-  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sale         Sale         @relation(fields: [saleId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([organizationId])
   @@index([saleId])
   @@index([method])
   @@index([status])
+}
+
+model Return {
+  id             String  @id @default(cuid())
+  organizationId String
+  locationId     String
+  saleId         String
+  customerId     String?
+  processedById  String
+
+  returnNumber String
+  reason       String?
+  status       ReturnStatus @default(PENDING)
+
+  refundAmount Decimal @default(0) @db.Decimal(12, 2)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id])
+  sale         Sale         @relation(fields: [saleId], references: [id])
+  customer     Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  processedBy  User         @relation(fields: [processedById], references: [id])
+
+  returnItems ReturnItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, returnNumber])
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([saleId])
+  @@index([customerId])
+  @@index([processedById])
+  @@index([status])
+}
+
+model ReturnItem {
+  id              String @id @default(cuid())
+  returnId        String
+  productId       String
+  inventoryItemId String
+
+  quantity     Int
+  unitPrice    Decimal @db.Decimal(12, 2)
+  refundAmount Decimal @db.Decimal(12, 2)
+
+  reason String?
+
+  return        Return        @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([returnId])
+  @@index([productId])
+  @@index([inventoryItemId])
 }
 
 /**
@@ -424,91 +727,75 @@ model Payment {
  */
 
 model InventoryMovement {
-  id        String                @id @default(cuid())
-  productId String
-  userId    String
+  id              String @id @default(cuid())
+  organizationId  String
+  locationId      String
+  inventoryItemId String
+  productId       String
+  staffMemberId   String
 
-  type        InventoryMovementType
-  quantity    Int
-  beforeStock Int
-  afterStock  Int
+  type           InventoryMovementType
+  quantity       Int
+  beforeQuantity Int
+  afterQuantity  Int
 
   reason      String?
   referenceId String?
   referenceNo String?
 
-  product Product @relation(fields: [productId], references: [id])
-  user    User    @relation(fields: [userId], references: [id])
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location      Location      @relation(fields: [locationId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  product       Product       @relation(fields: [productId], references: [id])
+  staffMember   User          @relation(fields: [staffMemberId], references: [id])
 
   createdAt DateTime @default(now())
 
+  @@index([organizationId])
+  @@index([locationId])
+  @@index([inventoryItemId])
   @@index([productId])
-  @@index([userId])
+  @@index([staffMemberId])
   @@index([type])
+  @@index([createdAt])
+}
+
+model InventoryAdjustment {
+  id              String @id @default(cuid())
+  organizationId  String
+  inventoryItemId String
+  staffMemberId   String
+
+  quantityDelta  Int
+  beforeQuantity Int
+  afterQuantity  Int
+  reason         String
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  staffMember   User          @relation(fields: [staffMemberId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([inventoryItemId])
+  @@index([staffMemberId])
   @@index([createdAt])
 }
 
 /**
  * =========================
- * RETURNS AND REFUNDS
- * =========================
- */
-
-model Return {
-  id       String       @id @default(cuid())
-  saleId   String
-  customerId String?
-
-  returnNumber String       @unique
-  reason       String?
-  status       ReturnStatus @default(PENDING)
-
-  refundAmount Decimal @default(0) @db.Decimal(12, 2)
-
-  sale     Sale      @relation(fields: [saleId], references: [id])
-  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-
-  returnItems ReturnItem[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([saleId])
-  @@index([customerId])
-  @@index([status])
-}
-
-model ReturnItem {
-  id        String @id @default(cuid())
-  returnId  String
-  productId String
-
-  quantity     Int
-  unitPrice    Decimal @db.Decimal(12, 2)
-  refundAmount Decimal @db.Decimal(12, 2)
-
-  reason String?
-
-  return  Return  @relation(fields: [returnId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id])
-
-  createdAt DateTime @default(now())
-
-  @@index([returnId])
-  @@index([productId])
-}
-
-/**
- * =========================
- * PURCHASE ORDERS
+ * PURCHASING AND RECEIVING
  * =========================
  */
 
 model PurchaseOrder {
-  id         String              @id @default(cuid())
-  poNumber   String              @unique
-  supplierId String
-  userId     String
+  id             String @id @default(cuid())
+  organizationId String
+  locationId     String
+  poNumber       String
+  supplierId     String
+  userId         String
 
   status PurchaseOrderStatus @default(DRAFT)
 
@@ -516,17 +803,22 @@ model PurchaseOrder {
   taxTotal   Decimal @default(0) @db.Decimal(12, 2)
   grandTotal Decimal @default(0) @db.Decimal(12, 2)
 
-  supplier Supplier @relation(fields: [supplierId], references: [id])
-  user     User     @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location     Location     @relation(fields: [locationId], references: [id])
+  supplier     Supplier     @relation(fields: [supplierId], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
 
-  items PurchaseOrderItem[]
+  items      PurchaseOrderItem[]
+  receivings Receiving[]
 
-  orderedAt  DateTime?
-  receivedAt DateTime?
+  orderedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([organizationId, poNumber])
+  @@index([organizationId])
+  @@index([locationId])
   @@index([poNumber])
   @@index([supplierId])
   @@index([userId])
@@ -546,21 +838,167 @@ model PurchaseOrderItem {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   product       Product       @relation(fields: [productId], references: [id])
 
+  receivingItems ReceivingItem[]
+
   createdAt DateTime @default(now())
 
   @@index([purchaseOrderId])
   @@index([productId])
 }
 
+model Receiving {
+  id              String          @id @default(cuid())
+  organizationId  String
+  purchaseOrderId String
+  locationId      String
+  receivedById    String
+  receivingNumber String
+  status          ReceivingStatus @default(POSTED)
+  notes           String?
+  receivedAt      DateTime        @default(now())
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  location      Location      @relation(fields: [locationId], references: [id])
+  receivedBy    User          @relation(fields: [receivedById], references: [id])
+
+  items ReceivingItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, receivingNumber])
+  @@index([organizationId])
+  @@index([purchaseOrderId])
+  @@index([locationId])
+  @@index([receivedById])
+  @@index([status])
+  @@index([receivedAt])
+}
+
+model ReceivingItem {
+  id                  String  @id @default(cuid())
+  receivingId         String
+  purchaseOrderItemId String?
+  productId           String
+  inventoryItemId     String
+
+  quantityReceived Int
+  unitCost         Decimal @db.Decimal(12, 2)
+  total            Decimal @db.Decimal(12, 2)
+  beforeQuantity   Int
+  afterQuantity    Int
+
+  receiving         Receiving          @relation(fields: [receivingId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
+  product           Product            @relation(fields: [productId], references: [id])
+  inventoryItem     InventoryItem      @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([receivingId])
+  @@index([purchaseOrderItemId])
+  @@index([productId])
+  @@index([inventoryItemId])
+}
+
 /**
  * =========================
- * ACTIVITY LOGS
+ * STOCK TRANSFERS
+ * =========================
+ */
+
+model StockTransfer {
+  id                    String              @id @default(cuid())
+  organizationId        String
+  transferNumber        String
+  sourceLocationId      String
+  destinationLocationId String
+  createdById           String
+  status                StockTransferStatus @default(DRAFT)
+  notes                 String?
+  dispatchedAt          DateTime?
+  receivedAt            DateTime?
+
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceLocation      Location     @relation("StockTransferSourceLocation", fields: [sourceLocationId], references: [id])
+  destinationLocation Location     @relation("StockTransferDestinationLocation", fields: [destinationLocationId], references: [id])
+  createdBy           User         @relation(fields: [createdById], references: [id])
+
+  items    StockTransferItem[]
+  dispatch TransferDispatch?
+  receipt  TransferReceipt?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, transferNumber])
+  @@index([organizationId])
+  @@index([sourceLocationId])
+  @@index([destinationLocationId])
+  @@index([createdById])
+  @@index([status])
+}
+
+model StockTransferItem {
+  id              String @id @default(cuid())
+  stockTransferId String
+  productId       String
+
+  quantityDispatched Int
+  quantityReceived   Int @default(0)
+
+  stockTransfer StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([stockTransferId])
+  @@index([productId])
+}
+
+model TransferDispatch {
+  id              String   @id @default(cuid())
+  stockTransferId String   @unique
+  dispatchedById  String
+  notes           String?
+  dispatchedAt    DateTime @default(now())
+
+  stockTransfer StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  dispatchedBy  User          @relation(fields: [dispatchedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([dispatchedById])
+  @@index([dispatchedAt])
+}
+
+model TransferReceipt {
+  id              String   @id @default(cuid())
+  stockTransferId String   @unique
+  receivedById    String
+  notes           String?
+  receivedAt      DateTime @default(now())
+
+  stockTransfer StockTransfer @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  receivedBy    User          @relation(fields: [receivedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([receivedById])
+  @@index([receivedAt])
+}
+
+/**
+ * =========================
+ * ACTIVITY LOGS AND SETTINGS
  * =========================
  */
 
 model ActivityLog {
-  id     String @id @default(cuid())
-  userId String?
+  id             String  @id @default(cuid())
+  organizationId String
+  userId         String?
 
   action      ActivityAction
   entity      String
@@ -569,31 +1007,32 @@ model ActivityLog {
 
   metadata Json?
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
+  @@index([organizationId])
   @@index([userId])
   @@index([action])
   @@index([entity])
   @@index([createdAt])
 }
 
-/**
- * =========================
- * SYSTEM SETTINGS
- * =========================
- */
-
 model Setting {
-  id    String @id @default(cuid())
-  key   String @unique
-  value String
+  id             String @id @default(cuid())
+  organizationId String
+  key            String
+  value          String
 
   description String?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([organizationId, key])
+  @@index([organizationId])
   @@index([key])
 }

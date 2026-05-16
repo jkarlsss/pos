@@ -33,7 +33,7 @@ export function NavMain({
 }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>Point of Sale</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => (
           <Collapsible

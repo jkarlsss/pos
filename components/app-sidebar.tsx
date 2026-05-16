@@ -1,6 +1,20 @@
 "use client"
 
 import * as React from "react"
+import {
+  BoxesIcon,
+  Building2Icon,
+  ChartNoAxesCombinedIcon,
+  LayoutDashboardIcon,
+  PackageIcon,
+  ReceiptTextIcon,
+  Settings2Icon,
+  ShoppingCartIcon,
+  StoreIcon,
+  TruckIcon,
+  UsersIcon,
+  WarehouseIcon,
+} from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
@@ -13,109 +27,169 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar"
-import { GalleryVerticalEndIcon, AudioLinesIcon, TerminalIcon, TerminalSquareIcon, BotIcon, BookOpenIcon, Settings2Icon, FrameIcon, PieChartIcon, MapIcon } from "lucide-react"
 
-// This is sample data.
 const data = {
   user: {
-    name: "shadcn",
-    email: "m@example.com",
+    name: "Jordan Lee",
+    email: "owner@northstar.example",
     avatar: "/avatars/shadcn.jpg",
   },
   teams: [
     {
-      name: "Acme Inc",
-      logo: (
-        <GalleryVerticalEndIcon
-        />
-      ),
-      plan: "Enterprise",
+      name: "Northstar Retail",
+      logo: <Building2Icon />,
+      plan: "Growth Plan",
     },
     {
-      name: "Acme Corp.",
-      logo: (
-        <AudioLinesIcon
-        />
-      ),
-      plan: "Startup",
+      name: "Harbor Goods",
+      logo: <StoreIcon />,
+      plan: "Starter Plan",
     },
     {
-      name: "Evil Corp.",
-      logo: (
-        <TerminalIcon
-        />
-      ),
-      plan: "Free",
+      name: "Summit Supply",
+      logo: <WarehouseIcon />,
+      plan: "Scale Plan",
     },
   ],
   navMain: [
     {
-      title: "Playground",
-      url: "#",
-      icon: (
-        <TerminalSquareIcon
-        />
-      ),
+      title: "Dashboard",
+      url: "/",
+      icon: <LayoutDashboardIcon />,
       isActive: true,
       items: [
         {
-          title: "History",
+          title: "Operations",
+          url: "/",
+        },
+        {
+          title: "Location Health",
           url: "#",
         },
         {
-          title: "Starred",
-          url: "#",
-        },
-        {
-          title: "Settings",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Models",
-      url: "#",
-      icon: (
-        <BotIcon
-        />
-      ),
-      items: [
-        {
-          title: "Genesis",
-          url: "#",
-        },
-        {
-          title: "Explorer",
-          url: "#",
-        },
-        {
-          title: "Quantum",
+          title: "Register Status",
           url: "#",
         },
       ],
     },
     {
-      title: "Documentation",
-      url: "#",
-      icon: (
-        <BookOpenIcon
-        />
-      ),
+      title: "Register",
+      url: "/register",
+      icon: <ShoppingCartIcon />,
       items: [
         {
-          title: "Introduction",
+          title: "Open Register",
+          url: "/register?mode=open",
+        },
+        {
+          title: "New Sale",
+          url: "/register",
+        },
+        {
+          title: "Sessions",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Sales",
+      url: "#",
+      icon: <ReceiptTextIcon />,
+      items: [
+        {
+          title: "Receipts",
           url: "#",
         },
         {
-          title: "Get Started",
+          title: "Returns",
           url: "#",
         },
         {
-          title: "Tutorials",
+          title: "Voids & Refunds",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Inventory",
+      url: "#",
+      icon: <BoxesIcon />,
+      items: [
+        {
+          title: "Products",
           url: "#",
         },
         {
-          title: "Changelog",
+          title: "Stock Levels",
+          url: "#",
+        },
+        {
+          title: "Transfers",
+          url: "#",
+        },
+        {
+          title: "Adjustments",
+          url: "#",
+        },
+        {
+          title: "Counts",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Purchasing",
+      url: "#",
+      icon: <TruckIcon />,
+      items: [
+        {
+          title: "Suppliers",
+          url: "#",
+        },
+        {
+          title: "Purchase Orders",
+          url: "#",
+        },
+        {
+          title: "Receiving",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Customers",
+      url: "#",
+      icon: <UsersIcon />,
+      items: [
+        {
+          title: "Profiles",
+          url: "#",
+        },
+        {
+          title: "Loyalty Points",
+          url: "#",
+        },
+      ],
+    },
+    {
+      title: "Reports",
+      url: "#",
+      icon: <ChartNoAxesCombinedIcon />,
+      items: [
+        {
+          title: "Sales Summary",
+          url: "#",
+        },
+        {
+          title: "Profit Summary",
+          url: "#",
+        },
+        {
+          title: "Inventory Summary",
+          url: "#",
+        },
+        {
+          title: "Register Summary",
           url: "#",
         },
       ],
@@ -123,17 +197,22 @@ const data = {
     {
       title: "Settings",
       url: "#",
-      icon: (
-        <Settings2Icon
-        />
-      ),
+      icon: <Settings2Icon />,
       items: [
         {
-          title: "General",
+          title: "Organization",
           url: "#",
         },
         {
-          title: "Team",
+          title: "Locations",
+          url: "#",
+        },
+        {
+          title: "Registers",
+          url: "#",
+        },
+        {
+          title: "Staff & Roles",
           url: "#",
         },
         {
@@ -141,7 +220,7 @@ const data = {
           url: "#",
         },
         {
-          title: "Limits",
+          title: "Plan Limits",
           url: "#",
         },
       ],
@@ -149,28 +228,19 @@ const data = {
   ],
   projects: [
     {
-      name: "Design Engineering",
+      name: "Downtown Flagship",
       url: "#",
-      icon: (
-        <FrameIcon
-        />
-      ),
+      icon: <StoreIcon />,
     },
     {
-      name: "Sales & Marketing",
+      name: "Mall Branch",
       url: "#",
-      icon: (
-        <PieChartIcon
-        />
-      ),
+      icon: <StoreIcon />,
     },
     {
-      name: "Travel",
+      name: "Central Stockroom",
       url: "#",
-      icon: (
-        <MapIcon
-        />
-      ),
+      icon: <PackageIcon />,
     },
   ],
 }
