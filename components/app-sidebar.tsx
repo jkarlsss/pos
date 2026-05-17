@@ -93,12 +93,12 @@ const data = {
     },
     {
       title: "Sales",
-      url: "#",
+      url: "/sales",
       icon: <ReceiptTextIcon />,
       items: [
         {
           title: "Receipts",
-          url: "#",
+          url: "/sales",
         },
         {
           title: "Returns",
@@ -112,116 +112,116 @@ const data = {
     },
     {
       title: "Inventory",
-      url: "#",
+      url: "/inventory",
       icon: <BoxesIcon />,
       items: [
         {
           title: "Products",
-          url: "#",
+          url: "/inventory",
         },
         {
           title: "Stock Levels",
-          url: "#",
+          url: "/inventory",
         },
         {
           title: "Transfers",
-          url: "#",
+          url: "/transfers",
         },
         {
           title: "Adjustments",
-          url: "#",
+          url: "/inventory",
         },
         {
           title: "Counts",
-          url: "#",
+          url: "/inventory",
         },
       ],
     },
     {
       title: "Purchasing",
-      url: "#",
+      url: "/purchasing",
       icon: <TruckIcon />,
       items: [
         {
           title: "Suppliers",
-          url: "#",
+          url: "/purchasing",
         },
         {
           title: "Purchase Orders",
-          url: "#",
+          url: "/purchasing",
         },
         {
           title: "Receiving",
-          url: "#",
+          url: "/purchasing",
         },
       ],
     },
     {
       title: "Customers",
-      url: "#",
+      url: "/customers",
       icon: <UsersIcon />,
       items: [
         {
           title: "Profiles",
-          url: "#",
+          url: "/customers",
         },
         {
           title: "Loyalty Points",
-          url: "#",
+          url: "/customers",
         },
       ],
     },
     {
       title: "Reports",
-      url: "#",
+      url: "/reports",
       icon: <ChartNoAxesCombinedIcon />,
       items: [
         {
           title: "Sales Summary",
-          url: "#",
+          url: "/reports",
         },
         {
           title: "Profit Summary",
-          url: "#",
+          url: "/reports",
         },
         {
           title: "Inventory Summary",
-          url: "#",
+          url: "/reports",
         },
         {
           title: "Register Summary",
-          url: "#",
+          url: "/reports",
         },
       ],
     },
     {
       title: "Settings",
-      url: "#",
+      url: "/settings",
       icon: <Settings2Icon />,
       items: [
         {
           title: "Organization",
-          url: "#",
+          url: "/settings",
         },
         {
           title: "Locations",
-          url: "#",
+          url: "/settings",
         },
         {
           title: "Registers",
-          url: "#",
+          url: "/settings",
         },
         {
           title: "Staff & Roles",
-          url: "#",
+          url: "/settings",
         },
         {
           title: "Billing",
-          url: "#",
+          url: "/settings",
         },
         {
           title: "Plan Limits",
-          url: "#",
+          url: "/settings",
         },
       ],
     },
@@ -229,17 +229,17 @@ const data = {
   projects: [
     {
       name: "Downtown Flagship",
-      url: "#",
+      url: "/inventory",
       icon: <StoreIcon />,
     },
     {
       name: "Mall Branch",
-      url: "#",
+      url: "/inventory",
       icon: <StoreIcon />,
     },
     {
       name: "Central Stockroom",
-      url: "#",
+      url: "/inventory",
       icon: <PackageIcon />,
     },
   ],

@@ -49,6 +49,9 @@ export type SaleWorkspaceRegister = {
     id: string;
     openedBy: string;
     expectedCash: string;
+    expectedCashValue: number;
+    openingCash: string;
+    openingCashValue: number;
     openedAt: string;
   } | null;
 };
@@ -56,8 +59,11 @@ export type SaleWorkspaceRegister = {
 export type SaleWorkspaceCustomer = {
   id: string;
   name: string;
+  email: string | null;
+  phone: string | null;
   customerType: string;
   loyaltyPoints: number;
+  contactLine: string;
 };
 
 export type SaleWorkspaceData = {
@@ -76,6 +82,12 @@ export type OpenRegisterInput = {
   locationId?: string;
   registerId: string;
   openingCash: number;
+};
+
+export type CloseRegisterInput = {
+  locationId?: string;
+  registerSessionId: string;
+  countedCash: number;
 };
 
 export type CompleteSaleInput = {
@@ -229,6 +241,7 @@ export async function getSaleWorkspaceData(
           },
           select: {
             id: true,
+            openingCash: true,
             expectedCash: true,
             openedAt: true,
             openedBy: {
@@ -252,11 +265,13 @@ export async function getSaleWorkspaceData(
       select: {
         id: true,
         name: true,
+        email: true,
+        phone: true,
         customerType: true,
         loyaltyPoints: true,
       },
-      orderBy: { name: "asc" },
-      take: 30,
+      orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+      take: 50,
     }),
   ]);
 
@@ -282,6 +297,8 @@ export async function getSaleWorkspaceData(
     }),
     registers: registers.map((register) => {
       const activeSession = register.sessions[0];
+      const openingCashValue = toNumber(activeSession?.openingCash);
+      const expectedCashValue = toNumber(activeSession?.expectedCash);
 
       return {
         id: register.id,
@@ -291,7 +308,10 @@ export async function getSaleWorkspaceData(
           ? {
               id: activeSession.id,
               openedBy: activeSession.openedBy.name,
-              expectedCash: formatPhp(toNumber(activeSession.expectedCash)),
+              expectedCash: formatPhp(expectedCashValue),
+              expectedCashValue,
+              openingCash: formatPhp(openingCashValue),
+              openingCashValue,
               openedAt: activeSession.openedAt.toISOString(),
             }
           : null,
@@ -300,13 +320,82 @@ export async function getSaleWorkspaceData(
     customers: customers.map((customer) => ({
       id: customer.id,
       name: customer.name,
+      email: customer.email,
+      phone: customer.phone,
       customerType: customer.customerType,
       loyaltyPoints: customer.loyaltyPoints,
+      contactLine:
+        [customer.email, customer.phone].filter(Boolean).join(" / ") ||
+        "No contact saved",
     })),
     paymentMethods: Object.values(PaymentMethod).map((method) => ({
       method,
       label: paymentMethodLabels[method],
     })),
+  };
+}
+
+export async function closeRegisterSession(
+  membership: CurrentMembership,
+  input: CloseRegisterInput
+) {
+  const location = resolveLocation(membership, input.locationId);
+
+  if (input.countedCash < 0) {
+    throw new PosError("BAD_REQUEST", "Counted cash cannot be negative.");
+  }
+
+  const prisma = getPrisma();
+  const session = await prisma.registerSession.findFirst({
+    where: {
+      id: input.registerSessionId,
+      organizationId: membership.organization.id,
+      locationId: location.id,
+      status: RegisterSessionStatus.OPEN,
+    },
+    select: {
+      id: true,
+      expectedCash: true,
+      register: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!session) {
+    throw new PosError("NOT_FOUND", "Open register session was not found.");
+  }
+
+  const countedCashCents = toCents(input.countedCash);
+  const expectedCashCents = toCents(toNumber(session.expectedCash));
+  const cashDifferenceCents = countedCashCents - expectedCashCents;
+  const closedSession = await prisma.registerSession.update({
+    where: { id: session.id },
+    data: {
+      countedCash: money(countedCashCents),
+      cashDifference: money(cashDifferenceCents),
+      closedById: membership.user.id,
+      status: RegisterSessionStatus.RECONCILED,
+      reconciledAt: new Date(),
+    },
+    select: {
+      id: true,
+      countedCash: true,
+      cashDifference: true,
+      expectedCash: true,
+      reconciledAt: true,
+    },
+  });
+
+  return {
+    id: closedSession.id,
+    registerName: session.register.name,
+    expectedCash: formatPhp(toNumber(closedSession.expectedCash)),
+    countedCash: formatPhp(toNumber(closedSession.countedCash)),
+    cashDifference: formatPhp(toNumber(closedSession.cashDifference)),
+    reconciledAt: closedSession.reconciledAt?.toISOString() ?? null,
   };
 }
 
@@ -459,6 +548,7 @@ export async function completeSale(
             },
             select: {
               id: true,
+              name: true,
             },
           })
         : null;
@@ -644,11 +734,29 @@ export async function completeSale(
         });
       }
 
+      const loyaltyPointsEarned = customer ? Math.floor(subtotalCents / 10000) : 0;
+
+      if (customer && loyaltyPointsEarned > 0) {
+        await tx.customer.update({
+          where: {
+            id: customer.id,
+          },
+          data: {
+            loyaltyPoints: {
+              increment: loyaltyPointsEarned,
+            },
+          },
+        });
+      }
+
       return {
         id: sale.id,
+        locationId: location.id,
         receiptNumber: sale.receiptNumber,
         total: formatPhp(toNumber(sale.grandTotal)),
         change: formatPhp(toNumber(sale.changeAmount)),
+        customerName: customer?.name ?? null,
+        loyaltyPointsEarned,
       };
     },
     {
