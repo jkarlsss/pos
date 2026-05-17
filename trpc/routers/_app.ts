@@ -5,8 +5,15 @@ import {
   createTRPCRouter,
   protectedProcedure,
 } from "../init";
+import { customersRouter } from "@/trpc/routers/customers";
 import { getOperationsDashboardData } from "@/lib/dashboard/operations-dashboard";
+import { inventoryRouter } from "@/trpc/routers/inventory";
 import { posRouter } from "@/trpc/routers/pos";
+import { purchasingRouter } from "@/trpc/routers/purchasing";
+import { reportsRouter } from "@/trpc/routers/reports";
+import { salesRouter } from "@/trpc/routers/sales";
+import { settingsRouter } from "@/trpc/routers/settings";
+import { transfersRouter } from "@/trpc/routers/transfers";
 
 export const appRouter = createTRPCRouter({
   hello: baseProcedure
@@ -39,6 +46,13 @@ export const appRouter = createTRPCRouter({
   }),
 
   pos: posRouter,
+  inventory: inventoryRouter,
+  sales: salesRouter,
+  purchasing: purchasingRouter,
+  transfers: transfersRouter,
+  customers: customersRouter,
+  reports: reportsRouter,
+  settings: settingsRouter,
 });
 
 export type AppRouter = typeof appRouter;

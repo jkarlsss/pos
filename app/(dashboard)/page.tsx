@@ -124,11 +124,15 @@ export default async function Page() {
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" render={<Link href="/register?mode=open" />}>
+          <Button
+            nativeButton={false}
+            variant="outline"
+            render={<Link href="/register?mode=open" />}
+          >
             <PlusIcon data-icon="inline-start" />
             Open Register
           </Button>
-          <Button render={<Link href="/register" />}>
+          <Button nativeButton={false} render={<Link href="/register" />}>
             <ShoppingCartIcon data-icon="inline-start" />
             New Sale
           </Button>

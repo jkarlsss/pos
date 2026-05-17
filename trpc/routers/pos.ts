@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { MembershipRole, PaymentMethod } from "@/generated/prisma/client";
 import {
+  closeRegisterSession,
   completeSale,
   getSaleWorkspaceData,
   openRegisterSession,
@@ -61,6 +62,22 @@ export const posRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         return await openRegisterSession(ctx.membership, input);
+      } catch (error) {
+        mapPosError(error);
+      }
+    }),
+
+  closeRegister: sellProcedure
+    .input(
+      z.object({
+        locationId: z.string().optional(),
+        registerSessionId: z.string(),
+        countedCash: z.number().min(0),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await closeRegisterSession(ctx.membership, input);
       } catch (error) {
         mapPosError(error);
       }

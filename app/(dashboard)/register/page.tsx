@@ -31,7 +31,7 @@ export default async function RegisterPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-normal">Register</h1>
         </div>
-        <Button variant="outline" render={<Link href="/" />}>
+        <Button nativeButton={false} variant="outline" render={<Link href="/" />}>
           <ArrowLeftIcon data-icon="inline-start" />
           Dashboard
         </Button>
